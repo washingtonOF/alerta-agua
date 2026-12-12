@@ -78,6 +78,9 @@ class _HomePageState extends State<HomePage> {
   final spokenKeys = <String>{};
 
   int tab = 0;
+  String userName = '';
+  bool nameLoaded = false;
+  final nameController = TextEditingController();
   int goalMl = 2000;
   Map<String, int> history = {};
   bool remindersOn = true;
@@ -128,6 +131,8 @@ class _HomePageState extends State<HomePage> {
       startHour = prefs.getInt('start_hour') ?? 7;
       endHour = prefs.getInt('end_hour') ?? 22;
       vozAtiva = prefs.getBool('voz_ativa') ?? true;
+      userName = prefs.getString('user_name') ?? '';
+      nameLoaded = true;
       final raw = prefs.getString('history_json');
       if (raw != null) {
         history = (jsonDecode(raw) as Map<String, dynamic>)
@@ -152,6 +157,7 @@ class _HomePageState extends State<HomePage> {
     await prefs.setInt('start_hour', startHour);
     await prefs.setInt('end_hour', endHour);
     await prefs.setBool('voz_ativa', vozAtiva);
+    await prefs.setString('user_name', userName);
     await prefs.setString('history_json', jsonEncode(history));
     await prefs.setString(
         'lembretes_json', jsonEncode(lembretes.map((l) => l.toJson()).toList()));
@@ -328,11 +334,17 @@ class _HomePageState extends State<HomePage> {
                 width: 92, height: 92, fit: BoxFit.cover),
           ),
           const SizedBox(width: 14),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Beba água com a',
+                if (userName.isNotEmpty)
+                  Text('Olá, $userName!',
+                      style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: roxo)),
+                const Text('Beba água com a',
                     style: TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.bold,
@@ -349,6 +361,98 @@ class _HomePageState extends State<HomePage> {
           ),
         ]),
       );
+
+
+  Widget welcomeScreen() {
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(28),
+              child: Image.asset('assets/images/coruja_isa.png',
+                  height: 320, fit: BoxFit.cover),
+            ),
+            const SizedBox(height: 22),
+            const Text('Beba água com a',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 24, fontWeight: FontWeight.bold, color: azul)),
+            const Text('Coruja Isa!',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 36, fontWeight: FontWeight.bold, color: rosa)),
+            const SizedBox(height: 10),
+            const Text(
+                'Cuide da sua saúde, beba água todos os dias! '
+                'Pequenos hábitos fazem grandes diferenças.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF455A64))),
+            const SizedBox(height: 28),
+            const Text('Qual é o seu nome?',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            TextField(
+              controller: nameController,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                hintText: 'Digite seu nome',
+                prefixIcon: Icon(Icons.person_outline),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(16))),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+              onSubmitted: (_) => saveName(),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: saveName,
+              icon: const Icon(Icons.water_drop),
+              label: const Text('Começar'),
+              style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void saveName() {
+    final nome = nameController.text.trim();
+    if (nome.isEmpty) return;
+    setState(() => userName = nome);
+    save();
+    speak('Olá, $nome! Vamos beber água juntos?');
+  }
+
+  Future<void> editName() async {
+    nameController.text = userName;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Seu nome'),
+        content: TextField(
+          controller: nameController,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+              labelText: 'Qual é o seu nome?',
+              border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Salvar')),
+        ],
+      ),
+    );
+    if (result == true) saveName();
+  }
 
   Widget inicioTab() {
     final progress = progressOf(todayMl, goalMl);
@@ -926,6 +1030,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    if (nameLoaded && userName.isEmpty) return welcomeScreen();
     final tabs = [
       inicioTab(),
       calendarioTab(),
