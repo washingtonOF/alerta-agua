@@ -1,11 +1,11 @@
-/// Regras puras do Alerta Água, testáveis sem interface.
+// Regras puras do Alerta Água, testáveis sem interface.
 
 String dayKey(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-'
     '${date.month.toString().padLeft(2, '0')}-'
     '${date.day.toString().padLeft(2, '0')}';
 
-/// Progresso do dia entre 0 e 1.
+// Progresso do dia entre 0 e 1.
 double progressOf(int intakeMl, int goalMl) {
   if (goalMl <= 0) return 0;
   return (intakeMl / goalMl).clamp(0.0, 1.0);
@@ -14,8 +14,8 @@ double progressOf(int intakeMl, int goalMl) {
 int remainingMl(int intakeMl, int goalMl) =>
     goalMl > intakeMl ? goalMl - intakeMl : 0;
 
-/// Horários dos lembretes de um dia: do horário inicial ao final,
-/// de intervalo em intervalo, incluindo os dois extremos quando cabem.
+// Horários dos lembretes de um dia: do horário inicial ao final,
+// de intervalo em intervalo, incluindo os dois extremos quando cabem.
 List<DateTime> reminderTimes(
     DateTime day, int startHour, int endHour, int intervalMinutes) {
   if (intervalMinutes <= 0 || endHour < startHour) return const [];
@@ -29,7 +29,7 @@ List<DateTime> reminderTimes(
   return times;
 }
 
-/// Próximos lembretes a partir de agora, cobrindo hoje e amanhã.
+// Próximos lembretes a partir de agora, cobrindo hoje e amanhã.
 List<DateTime> upcomingReminders(DateTime now, int startHour, int endHour,
     int intervalMinutes) {
   final all = [
