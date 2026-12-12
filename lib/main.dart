@@ -80,6 +80,10 @@ class _HomePageState extends State<HomePage> {
 
   int tab = 0;
   String userName = '';
+  double pesoKg = 0;
+  int alturaCm = 0;
+  int idade = 0;
+  int atividade = 0; // 0 pouca, 1 moderada, 2 intensa/calor
   bool nameLoaded = false;
   final nameController = TextEditingController();
   int goalMl = 2000;
@@ -133,6 +137,10 @@ class _HomePageState extends State<HomePage> {
       endHour = prefs.getInt('end_hour') ?? 22;
       vozAtiva = prefs.getBool('voz_ativa') ?? true;
       userName = prefs.getString('user_name') ?? '';
+      pesoKg = prefs.getDouble('peso_kg') ?? 0;
+      alturaCm = prefs.getInt('altura_cm') ?? 0;
+      idade = prefs.getInt('idade') ?? 0;
+      atividade = prefs.getInt('atividade') ?? 0;
       nameLoaded = true;
       final raw = prefs.getString('history_json');
       if (raw != null) {
@@ -159,6 +167,10 @@ class _HomePageState extends State<HomePage> {
     await prefs.setInt('end_hour', endHour);
     await prefs.setBool('voz_ativa', vozAtiva);
     await prefs.setString('user_name', userName);
+    await prefs.setDouble('peso_kg', pesoKg);
+    await prefs.setInt('altura_cm', alturaCm);
+    await prefs.setInt('idade', idade);
+    await prefs.setInt('atividade', atividade);
     await prefs.setString('history_json', jsonEncode(history));
     await prefs.setString(
         'lembretes_json', jsonEncode(lembretes.map((l) => l.toJson()).toList()));
@@ -455,6 +467,177 @@ class _HomePageState extends State<HomePage> {
     if (result == true) saveName();
   }
 
+
+  // Faixas pesquisadas: ate 17 anos 40 ml/kg; 18 a 55 anos 35 ml/kg;
+  // 55 a 65 anos 30 ml/kg; acima de 65 anos 25 ml/kg.
+  // Atividade moderada soma 5 ml/kg; intensa ou calor soma 10 ml/kg.
+  int get mlPorKgBase {
+    if (idade > 0 && idade <= 17) return 40;
+    if (idade > 65) return 25;
+    if (idade > 55) return 30;
+    return 35;
+  }
+
+  int get mlPorKg => mlPorKgBase + atividade * 5;
+  int get metaSugeridaMl =>
+      pesoKg <= 0 ? 0 : ((pesoKg * mlPorKg) / 50).round() * 50;
+  int get faixaMinMl =>
+      pesoKg <= 0 ? 0 : ((pesoKg * (mlPorKg - 5)) / 50).round() * 50;
+  int get faixaMaxMl =>
+      pesoKg <= 0 ? 0 : ((pesoKg * (mlPorKg + 5)) / 50).round() * 50;
+  double get imc {
+    if (pesoKg <= 0 || alturaCm <= 0) return 0;
+    final alturaM = alturaCm / 100;
+    return pesoKg / (alturaM * alturaM);
+  }
+
+  String get imcTexto {
+    if (imc == 0) return '';
+    if (imc < 18.5) return 'abaixo do peso';
+    if (imc < 25) return 'peso adequado';
+    if (imc < 30) return 'sobrepeso';
+    return 'obesidade';
+  }
+
+  Future<void> editPerfil() async {
+    final pesoController =
+        TextEditingController(text: pesoKg > 0 ? pesoKg.toString() : '');
+    final alturaController =
+        TextEditingController(text: alturaCm > 0 ? '$alturaCm' : '');
+    final idadeController =
+        TextEditingController(text: idade > 0 ? '$idade' : '');
+    var atividadeLocal = atividade;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Meu perfil'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              controller: pesoController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                  labelText: 'Peso (kg)', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: alturaController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                  labelText: 'Altura (cm), ex.: 170',
+                  border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: idadeController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                  labelText: 'Idade (anos)', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 12),
+            StatefulBuilder(
+              builder: (context, setLocal) => DropdownButtonFormField<int>(
+                value: atividadeLocal,
+                decoration: const InputDecoration(
+                    labelText: 'Atividade física',
+                    border: OutlineInputBorder()),
+                items: const [
+                  DropdownMenuItem(value: 0, child: Text('Pouca')),
+                  DropdownMenuItem(value: 1, child: Text('Moderada')),
+                  DropdownMenuItem(
+                      value: 2, child: Text('Intensa ou muito calor')),
+                ],
+                onChanged: (v) =>
+                    setLocal(() => atividadeLocal = v ?? atividadeLocal),
+              ),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Salvar')),
+        ],
+      ),
+    );
+    if (result != true) return;
+    setState(() {
+      pesoKg =
+          double.tryParse(pesoController.text.replaceAll(',', '.')) ?? pesoKg;
+      alturaCm = int.tryParse(alturaController.text) ?? alturaCm;
+      idade = int.tryParse(idadeController.text) ?? idade;
+      atividade = atividadeLocal;
+    });
+    save();
+  }
+
+  Widget perfilCard() {
+    return card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (pesoKg <= 0)
+            const Text(
+                'Informe peso, altura e idade para a Coruja Isa '
+                'calcular sua meta de água.')
+          else ...[
+            Text(
+                'Peso ${pesoKg.toStringAsFixed(1)} kg'
+                '${alturaCm > 0 ? ' • Altura $alturaCm cm' : ''}'
+                '${idade > 0 ? ' • $idade anos' : ''}'),
+            if (imc > 0)
+              Text('IMC ${imc.toStringAsFixed(1)} ($imcTexto)',
+                  style: const TextStyle(color: Colors.black54)),
+            const SizedBox(height: 8),
+            Text(
+                'Meta sugerida: ${(metaSugeridaMl / 1000).toStringAsFixed(2)} L por dia',
+                style: const TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.bold, color: azul)),
+            Text(
+                'Faixa recomendada: ${(faixaMinMl / 1000).toStringAsFixed(2)} L '
+                'a ${(faixaMaxMl / 1000).toStringAsFixed(2)} L '
+                '($mlPorKg ml por kg, conforme idade e atividade)'),
+            const Text(
+                'Estimativa para pessoas saudáveis. Quem tem restrição '
+                'de líquidos deve seguir orientação médica.',
+                style: TextStyle(color: Colors.black54, fontSize: 12)),
+          ],
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: editPerfil,
+                icon: const Icon(Icons.person_outline),
+                label: Text(pesoKg <= 0 ? 'Preencher perfil' : 'Editar perfil'),
+              ),
+            ),
+            if (metaSugeridaMl > 0) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () {
+                    setState(() => goalMl = metaSugeridaMl);
+                    save();
+                    reschedule();
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(
+                            'Meta ajustada para $metaSugeridaMl ml por dia')));
+                  },
+                  icon: const Icon(Icons.water_drop),
+                  label: const Text('Usar como meta'),
+                ),
+              ),
+            ],
+          ]),
+        ],
+      ),
+    );
+  }
+
   Widget inicioTab() {
     final progress = progressOf(todayMl, goalMl);
     final coposTotal = (goalMl / 250).ceil();
@@ -533,6 +716,8 @@ class _HomePageState extends State<HomePage> {
               ),
           ]),
         ),
+        sectionTitle('Meu perfil e meta ideal', Icons.monitor_weight_outlined),
+        perfilCard(),
         sectionTitle('Dicas da Coruja Isa', Icons.lightbulb_outline),
         card(
           child: Row(children: [
