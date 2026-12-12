@@ -86,6 +86,9 @@ class _HomePageState extends State<HomePage> {
   int atividade = 0; // 0 pouca, 1 moderada, 2 intensa/calor
   bool nameLoaded = false;
   final nameController = TextEditingController();
+  final pesoCadastroController = TextEditingController();
+  final alturaCadastroController = TextEditingController();
+  final idadeCadastroController = TextEditingController();
   int goalMl = 2000;
   Map<String, int> history = {};
   bool remindersOn = true;
@@ -403,9 +406,16 @@ class _HomePageState extends State<HomePage> {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Color(0xFF455A64))),
             const SizedBox(height: 28),
+            const Text('Vamos te conhecer?',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const Text(
+                'Pode ser aproximado. É só para calcular quanta '
+                'água você precisa por dia.',
+                style: TextStyle(color: Color(0xFF455A64))),
+            const SizedBox(height: 18),
             const Text('Qual é o seu nome?',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
             TextField(
               controller: nameController,
               textCapitalization: TextCapitalization.words,
@@ -417,9 +427,58 @@ class _HomePageState extends State<HomePage> {
                 filled: true,
                 fillColor: Colors.white,
               ),
-              onSubmitted: (_) => saveName(),
             ),
             const SizedBox(height: 16),
+            const Text('Qual é a sua altura?',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: alturaCadastroController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                hintText: 'Ex.: 170 cm',
+                prefixIcon: Icon(Icons.height),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(16))),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text('Qual é o seu peso?',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: pesoCadastroController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                hintText: 'Ex.: 70 kg',
+                prefixIcon: Icon(Icons.monitor_weight_outlined),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(16))),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text('Qual é a sua idade?',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: idadeCadastroController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                hintText: 'Ex.: 30 anos',
+                prefixIcon: Icon(Icons.cake_outlined),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(16))),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+              onSubmitted: (_) => saveName(),
+            ),
+            const SizedBox(height: 20),
             FilledButton.icon(
               onPressed: saveName,
               icon: const Icon(Icons.water_drop),
@@ -436,8 +495,19 @@ class _HomePageState extends State<HomePage> {
   void saveName() {
     final nome = nameController.text.trim();
     if (nome.isEmpty) return;
-    setState(() => userName = nome);
+    setState(() {
+      userName = nome;
+      final peso = double.tryParse(
+          pesoCadastroController.text.replaceAll(',', '.'));
+      if (peso != null && peso > 0) pesoKg = peso;
+      final altura = int.tryParse(alturaCadastroController.text);
+      if (altura != null && altura > 0) alturaCm = altura;
+      final anos = int.tryParse(idadeCadastroController.text);
+      if (anos != null && anos > 0) idade = anos;
+      if (metaSugeridaMl > 0) goalMl = metaSugeridaMl;
+    });
     save();
+    reschedule();
     speak('Olá, $nome! Vamos beber água juntos?');
   }
 
