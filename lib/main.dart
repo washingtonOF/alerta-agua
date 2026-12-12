@@ -57,6 +57,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       goalMl = prefs.getInt('goal_ml') ?? 2000;
       remindersOn = prefs.getBool('reminders_on') ?? true;
@@ -130,7 +131,7 @@ class _HomePageState extends State<HomePage> {
     });
     save();
     reschedule();
-    if (todayMl >= goalMl) {
+    if (todayMl >= goalMl && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Meta do dia batida. Parabéns!')));
     }
